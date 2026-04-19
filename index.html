@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="en">
+
+  <head>
+    <meta charset="UTF-8">
+    <title>Screendraw.19.04</title>
+    
+
+  </head>
+    
+  <body>
+  <!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>AI Air OS v5.0 | Pro Workspace</title>
+
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.4.120/pdf.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700&family=Inter:wght@300;600&display=swap" rel="stylesheet" />
+
+  <style>
+    :root {
+      --bg: #050505;
+      --panel: rgba(10, 10, 10, 0.95);
+      --neon-blue: #00f2ff;
+      --neon-pink: #ff0055;
+      --neon-green: #00ff88;
+      --neon-yellow: #ffff00;
+      --glass: rgba(255, 255, 255, 0.03);
+    }
+
+    body, html {
+      margin: 0; padding: 0;
+      background: var(--bg);
+      color: white;
+      font-family: 'Inter', sans-serif;
+      overflow: hidden;
+      height: 100vh;
+    }
+
+    #onboarding {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.95);
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      z-index: 10000; text-align: center; backdrop-filter: blur(20px);
+    }
+    .guide-card {
+      background: #0a0a0a; border: 1px solid var(--neon-blue);
+      padding: 40px; border-radius: 30px; max-width: 600px;
+      box-shadow: 0 0 50px rgba(0, 242, 255, 0.15);
+    }
+
+    .side-panel {
+      position: fixed; top: 0; height: 100%; width: 100px;
+      display: flex; flex-direction: column; justify-content: center; gap: 12px;
+      padding: 0 15px; z-index: 500;
+    }
+    .left-panel { left: 0; background: linear-gradient(to right, rgba(0,0,0,0.8), transparent); }
+    .right-panel { right: 0; background: linear-gradient(to left, rgba(0,0,0,0.8), transparent); }
+
+    .btn-action {
+      width: 75px; height: 70px; background: var(--panel);
+      border: 1px solid #222; border-radius: 12px;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      cursor: pointer; transition: 0.3s; font-size: 9px; font-weight: 600;
+      color: #666; text-transform: uppercase;
+    }
+    .btn-action:hover { border-color: var(--neon-blue); color: white; transform: translateX(5px); }
+    .right-panel .btn-action:hover { transform: translateX(-5px); }
+    .btn-action.active { background: var(--neon-blue); color: black; box-shadow: 0 0 20px var(--neon-blue); border:none; }
+    .btn-action.mode-active { border-color: var(--neon-pink); color: var(--neon-pink); box-shadow: 0 0 10px rgba(255,0,85,0.3); }
+    .btn-action span { font-size: 22px; margin-bottom: 4px; }
+
+    #top-bar {
+      position: fixed; top: 15px; left: 50%; transform: translateX(-50%);
+      display: flex; gap: 12px; background: var(--panel);
+      padding: 8px 20px; border-radius: 50px; border: 1px solid #333; z-index: 500; align-items: center;
+    }
+    .color-opt { width: 28px; height: 28px; border-radius: 50%; cursor: pointer; border: 2px solid transparent; transition: 0.2s; }
+    .color-opt.active { border-color: white; transform: scale(1.2); }
+
+    #cursor {
+      position: fixed; width: 25px; height: 25px; border: 2px solid var(--neon-blue);
+      border-radius: 50%; pointer-events: none; z-index: 9999;
+      transform: translate(-50%, -50%); transition: width 0.1s, height 0.1s, background 0.1s;
+      display: flex; align-items: center; justify-content: center;
+    }
+    #cursor::after { content: ''; width: 4px; height: 4px; background: white; border-radius: 50%; }
+    #cursor.near-click { border-color: var(--neon-green); width: 35px; height: 35px; }
+    #cursor.clicking { background: white; transform: translate(-50%, -50%) scale(0.4); }
+
+    #cam-box {
+      position: fixed; bottom: 20px; right: 120px; width: 180px; height: 110px;
+      border: 1px solid #333; border-radius: 12px; overflow: hidden; z-index: 400; opacity: 0.8;
+    }
+    video { width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); }
+
+    #shape-menu {
+      position: fixed; left: 110px; top: 50%; transform: translateY(-50%);
+      background: var(--panel); border: 1px solid var(--neon-blue);
+      border-radius: 20px; display: none; flex-direction: column; gap: 10px; padding: 15px; z-index: 1000;
+    }
+
+    canvas { display: block; touch-action: none; }
+    
+    .status-toast {
+        position: fixed; bottom: 140px; right: 120px; padding: 8px 15px;
+        background: var(--neon-blue); color: black; border-radius: 8px;
+        font-weight: bold; font-size: 12px; display: none; z-index: 1000;
+    }
+  </style>
+</head>
+<body>
+
+<div id="onboarding">
+  <div class="guide-card">
+    <h1 style="font-family:'Orbitron'; color:var(--neon-blue); margin-bottom:10px;">Screendraw.19.04</h1>
+    <p style="font-size: 14px; color: #888;">Dokümanları el çizimiyle anlatma aracı.</p>
+    <div style="text-align: left; margin: 20px 0; font-size: 13px; line-height: 1.6;">
+      <div>☝️ <b>İşaret:</b> Hareket ettir</div>
+      <div>👌 <b>Pinch:</b> Tıkla / Çiz / Kırp</div>
+      <div>🖐️ <b>Elini Aç:</b> Çizim Moduna Gir/Çık</div>
+      <div>✂️ <b>Kırp:</b> İki noktaya tıkla ve bölgeyi büyüt</div>
+    </div>
+    <button id="ignite-btn" style="background:var(--neon-blue); border:none; padding:15px 40px; border-radius:30px; cursor:pointer; font-weight:bold; font-family:'Orbitron';">SİSTEMİ BAŞLAT</button>
+  </div>
+</div>
+
+<div id="cursor"></div>
+<div id="status" class="status-toast"></div>
+
+<div id="shape-menu">
+  <button class="btn-action" onclick="setShape('square')"><span>⬜</span>KARE</button>
+  <button class="btn-action" onclick="setShape('circle')"><span>⭕</span>DAİRE</button>
+  <button class="btn-action" onclick="setShape('triangle')"><span>▲</span>ÜÇGEN</button>
+  <button class="btn-action" onclick="setShape(null)" style="color:var(--neon-pink)"><span>✖</span>İPTAL</button>
+</div>
+
+<div class="side-panel left-panel">
+  <button class="btn-action" id="draw-btn"><span>✏️</span><small id="draw-text">GEZİN</small></button>
+  <button class="btn-action" id="shape-toggle-btn"><span>🔷</span>ŞEKİL</button>
+  <button class="btn-action" id="crop-btn" style="color:var(--neon-yellow)"><span>✂️</span>KIRP</button>
+  <button class="btn-action" id="clear-canvas" style="margin-top:20px; color:#ff4444"><span>🗑️</span>SİL</button>
+</div>
+
+<div class="side-panel right-panel">
+  <button class="btn-action" id="undo-btn"><span>↩️</span>GERİ AL</button>
+  <button class="btn-action" id="size-inc"><span>➕</span>KALIN</button>
+  <button class="btn-action" id="size-dec"><span>➖</span>İNCE</button>
+  <button class="btn-action" id="save-btn" style="color:var(--neon-green); margin-top:20px;"><span>💾</span>İNDİR</button>
+</div>
+
+<div id="top-bar">
+  <div class="color-opt active" style="background: #00f2ff;" data-color="#00f2ff"></div>
+  <div class="color-opt" style="background: #ff0055;" data-color="#ff0055"></div>
+  <div class="color-opt" style="background: #00ff88;" data-color="#00ff88"></div>
+  <div class="color-opt" style="background: #ffff00;" data-color="#ffff00"></div>
+  <div style="width:1px; height:25px; background:#444; margin:0 10px;"></div>
+  <label style="font-size:10px; cursor:pointer; background:#222; padding:5px 10px; border-radius:5px;">📁 RESİM<input type="file" id="img-up" hidden accept="image/*"></label>
+  <label style="font-size:10px; cursor:pointer; background:#400; padding:5px 10px; border-radius:5px;">📄 PDF<input type="file" id="pdf-up" hidden accept="application/pdf"></label>
+</div>
+
+<canvas id="mainCanvas"></canvas>
+<div id="cam-box"><video id="webcam" autoplay playsinline></video></div>
+
+<script>
+  const canvas = document.getElementById('mainCanvas');
+  const ctx = canvas.getContext('2d');
+  const cursor = document.getElementById('cursor');
+  const video = document.getElementById('webcam');
+  
+  let currentSize = 4;
+  let currentColor = '#00f2ff';
+  let isDrawing = false;
+  let isCropping = false;
+  let selectedShape = null;
+  let cropStart = null;
+  let history = [];
+  let lastX = 0, lastY = 0;
+  let lastHandState = 'closed';
+
+  pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.4.120/pdf.worker.min.js';
+
+  function init() {
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+    saveToHistory();
+  }
+
+  function showToast(text) {
+      const t = document.getElementById('status');
+      t.innerText = text;
+      t.style.display = 'block';
+      setTimeout(() => t.style.display = 'none', 2000);
+  }
+
+  function saveToHistory() {
+    if (history.length > 20) history.shift();
+    history.push(canvas.toDataURL());
+  }
+
+  function undo() {
+    if (history.length > 1) {
+      history.pop();
+      const img = new Image();
+      img.onload = () => {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(img, 0, 0);
+      };
+      img.src = history[history.length - 1];
+    }
+  }
+
+  function handleCrop(x, y) {
+    if (!cropStart) {
+        cropStart = { x, y };
+        showToast("İkinci noktayı seçin...");
+        ctx.strokeStyle = "yellow";
+        ctx.strokeRect(x-5, y-5, 10, 10);
+    } else {
+        const w = x - cropStart.x;
+        const h = y - cropStart.y;
+        if (Math.abs(w) > 30) {
+            const cropData = ctx.getImageData(cropStart.x, cropStart.y, w, h);
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            const temp = document.createElement('canvas');
+            temp.width = Math.abs(w); temp.height = Math.abs(h);
+            temp.getContext('2d').putImageData(cropData, 0, 0);
+            
+            ctx.drawImage(temp, 0, 0, canvas.width, (Math.abs(h) * canvas.width) / Math.abs(w));
+            saveToHistory();
+            showToast("Kırpma Tamamlandı");
+        }
+        cropStart = null;
+        isCropping = false;
+        document.getElementById('crop-btn').classList.remove('active');
+    }
+  }
+
+  function drawShape(type, x, y) {
+    ctx.beginPath();
+    ctx.strokeStyle = currentColor;
+    ctx.lineWidth = currentSize;
+    const s = currentSize * 12;
+    if(type === 'square') ctx.strokeRect(x-s, y-s, s*2, s*2);
+    else if(type === 'circle') { ctx.arc(x, y, s, 0, Math.PI*2); ctx.stroke(); }
+    else if(type === 'triangle') {
+        ctx.moveTo(x, y-s); ctx.lineTo(x-s, y+s); ctx.lineTo(x+s, y+s); ctx.closePath(); ctx.stroke();
+    }
+    saveToHistory();
+  }
+
+  function onResults(results) {
+    if (!results.multiHandLandmarks || results.multiHandLandmarks.length === 0) return;
+
+    const hand = results.multiHandLandmarks[0];
+    const indexTip = hand[8];
+    const thumbTip = hand[4];
+    
+    const x = (1 - indexTip.x) * canvas.width;
+    const y = indexTip.y * canvas.height;
+    
+    cursor.style.left = x + 'px';
+    cursor.style.top = y + 'px';
+
+    const dist = Math.hypot(thumbTip.x - indexTip.x, thumbTip.y - indexTip.y);
+    const isPinching = dist < 0.04;
+    
+    // Görsel Geri Bildirim
+    if (dist < 0.07) cursor.classList.add('near-click');
+    else cursor.classList.remove('near-click');
+
+    if (isPinching) {
+      if (!cursor.classList.contains('clicking')) {
+        cursor.classList.add('clicking');
+        
+        if (isCropping) {
+            handleCrop(x, y);
+        } else if (selectedShape) {
+            drawShape(selectedShape, x, y);
+        } else {
+            const target = document.elementFromPoint(x, y);
+            if (target && target.click) target.click();
+        }
+      }
+      
+      if (isDrawing && !selectedShape && !isCropping) {
+          if (lastX !== 0) {
+              ctx.beginPath();
+              ctx.strokeStyle = currentColor;
+              ctx.lineWidth = currentSize;
+              ctx.lineCap = 'round';
+              ctx.moveTo(lastX, lastY);
+              ctx.lineTo(x, y);
+              ctx.stroke();
+          }
+          lastX = x; lastY = y;
+      }
+    } else {
+      cursor.classList.remove('clicking');
+      if (lastX !== 0) { saveToHistory(); lastX = 0; lastY = 0; }
+    }
+
+    // El Açma ile Çizim Modu Değişimi
+    const isOpen = hand[12].y < hand[10].y && hand[16].y < hand[14].y;
+    if (isOpen && lastHandState === 'closed') {
+        toggleDraw();
+        lastHandState = 'open';
+    } else if (!isOpen) {
+        lastHandState = 'closed';
+    }
+  }
+
+  function toggleDraw() {
+    isDrawing = !isDrawing;
+    isCropping = false;
+    selectedShape = null;
+    document.getElementById('draw-btn').classList.toggle('active', isDrawing);
+    document.getElementById('draw-text').innerText = isDrawing ? "ÇİZİM" : "GEZİN";
+    showToast(isDrawing ? "Çizim Aktif" : "Gezinme Aktif");
+  }
+
+  function setShape(s) {
+    selectedShape = s;
+    document.getElementById('shape-menu').style.display = 'none';
+    if(s) showToast(s.toUpperCase() + " eklemek için tıkla");
+  }
+
+  // Event Listeners
+  document.getElementById('ignite-btn').onclick = () => {
+    document.getElementById('onboarding').style.display = 'none';
+    camera.start();
+    init();
+  };
+
+  document.getElementById('undo-btn').onclick = undo;
+  document.getElementById('size-inc').onclick = () => currentSize += 2;
+  document.getElementById('size-dec').onclick = () => currentSize = Math.max(1, currentSize - 2);
+  
+  document.getElementById('crop-btn').onclick = () => {
+      isCropping = !isCropping;
+      isDrawing = false;
+      selectedShape = null;
+      document.getElementById('crop-btn').classList.toggle('active', isCropping);
+      showToast(isCropping ? "Kırpılacak alanı seçin" : "Kırpma iptal");
+  };
+
+  document.getElementById('shape-toggle-btn').onclick = () => {
+    const m = document.getElementById('shape-menu');
+    m.style.display = m.style.display === 'flex' ? 'none' : 'flex';
+  };
+
+  document.querySelectorAll('.color-opt').forEach(opt => {
+    opt.onclick = (e) => {
+        currentColor = e.target.dataset.color;
+        document.querySelectorAll('.color-opt').forEach(c => c.classList.remove('active'));
+        e.target.classList.add('active');
+    }
+  });
+
+  document.getElementById('clear-canvas').onclick = () => {
+      if(confirm("Tüm sayfayı silmek istiyor musunuz?")) {
+          ctx.clearRect(0,0,canvas.width, canvas.height);
+          saveToHistory();
+      }
+  };
+
+  document.getElementById('save-btn').onclick = () => {
+      const a = document.createElement('a');
+      a.download = 'ai-air-os-export.png';
+      a.href = canvas.toDataURL();
+      a.click();
+  };
+
+  // Resim / PDF Yükleme
+  document.getElementById('img-up').onchange = (e) => {
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+        const img = new Image();
+        img.onload = () => { 
+            ctx.clearRect(0,0,canvas.width, canvas.height);
+            ctx.drawImage(img, 0, 0, canvas.width, (img.height * canvas.width)/img.width);
+            saveToHistory();
+        };
+        img.src = ev.target.result;
+    };
+    reader.readAsDataURL(e.target.files[0]);
+  };
+
+  document.getElementById('pdf-up').onchange = async (e) => {
+    const file = e.target.files[0];
+    const arrayBuffer = await file.arrayBuffer();
+    const pdf = await pdfjsLib.getDocument(arrayBuffer).promise;
+    const page = await pdf.getPage(1);
+    const viewport = page.getViewport({scale: 2});
+    const tempCanvas = document.createElement('canvas');
+    tempCanvas.width = viewport.width;
+    tempCanvas.height = viewport.height;
+    await page.render({canvasContext: tempCanvas.getContext('2d'), viewport}).promise;
+    ctx.clearRect(0,0,canvas.width, canvas.height);
+    ctx.drawImage(tempCanvas, 0, 0, canvas.width, (viewport.height * canvas.width)/viewport.width);
+    saveToHistory();
+  };
+
+  const hands = new Hands({locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`});
+  hands.setOptions({maxNumHands: 1, modelComplexity: 1, minDetectionConfidence: 0.8, minTrackingConfidence: 0.7});
+  hands.onResults(onResults);
+
+  const camera = new Camera(video, {
+    onFrame: async () => { await hands.send({image: video}); },
+    width: 1280, height: 720
+  });
+
+</script>
+</body>
+</html>
+    
+  </body>
+  
+</html>
